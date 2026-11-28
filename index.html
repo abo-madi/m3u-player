@@ -179,6 +179,7 @@ function parseM3U(text){
   var dash = null;
   var allChannels = [];
   var currentUrl = null;
+  var playUrl = null, mixedNote = '';
 
   function showStatus(kind, msg){
     status.className = kind;
@@ -218,6 +219,13 @@ function parseM3U(text){
 
   function play(url, meta, srcIdx){
     currentUrl = url;
+    playUrl = url; mixedNote = '';
+    if (location.protocol === 'https:' && /^http:\/\//i.test(url)){
+      var hasPort = false;
+      try { hasPort = !!new URL(url).port; } catch(e){}
+      if (!hasPort){ playUrl = 'https://' + url.substring(7); mixedNote = 'up'; }
+      else { mixedNote = 'blocked'; }
+    }
     showSources(meta && (meta._ch || meta), srcIdx || 0);
     hideStatus();
     if (hls){ hls.destroy(); hls = null; }
@@ -237,13 +245,15 @@ function parseM3U(text){
       document.getElementById('np').style.display = 'none';
     }
 
+    if (mixedNote === 'up') showStatus('info', 'ℹ️ رابط القناة في الملف HTTP والصفحة HTTPS (المتصفح يمنع HTTP هنا)، فجرّبنا نفس العنوان بنفس المسار عبر HTTPS.');
     var isProgressive = /\.(mp4|webm|ogv|ogg|mp3|aac|flac|wav|m4v|mov)($|\?)/i.test(url);
     var isDash = /\.mpd($|\?)/i.test(url);
+    var orig = url; url = playUrl;
     if (isDash && window.dashjs){
       dash = dashjs.MediaPlayer().create();
       dash.initialize(video, url, true);
-      dash.on('error', function(){ if (url === currentUrl && video.readyState < 2) failPlayback(meta); });
-      video.addEventListener('playing', function onP(){ video.removeEventListener('playing', onP); if (url === currentUrl) hideStatus(); });
+      dash.on('error', function(){ if (orig === currentUrl && video.readyState < 2) failPlayback(meta); });
+      video.addEventListener('playing', function onP(){ video.removeEventListener('playing', onP); if (orig === currentUrl) hideStatus(); });
     } else if (!isProgressive && window.Hls && Hls.isSupported()){
       hls = new Hls({ maxBufferLength: 30 });
       hls.loadSource(url);
@@ -259,16 +269,18 @@ function parseM3U(text){
   }
 
   function failPlayback(meta){
-    var url = currentUrl;
+    var url = playUrl || currentUrl;
     var msg = '❌ تعذّر تشغيل هذه القناة. الأسباب المحتملة: مشكلة في الشبكة، أو قيود CORS من المصدر، أو صيغة غير مدعومة، أو قيود وصول عند مزوّد البث.';
     if (meta && needsSpecialHeaders(meta)){
       msg += ' هذه القناة مذكور لها في الملف إعدادات اتصال مخصصة لا يرسلها المتصفح، وقد يكون ذلك من الأسباب.';
     }
-    msg += ' جرّب قناة أخرى من القائمة.';
+    if (mixedNote === 'blocked') msg = '🔒 رابط هذه القناة في الملف HTTP على منفذ خاص، والمتصفح يمنع تشغيل HTTP داخل صفحة HTTPS (Mixed Content). المشكلة ليست في القناة بالضرورة؛ تشتغل غالبًا عند فتح المشغّل من ملف محلي أو من صفحة HTTP، أو في مشغل مثل VLC.';
+    else if (mixedNote === 'up') msg += ' (جرّبنا نسخة HTTPS من نفس العنوان لأن الصفحة HTTPS؛ قد لا يدعم المزوّد HTTPS.)';
+    msg += ' جرّب قناة أخرى أو مصدرًا آخر من القائمة.';
     showStatus('err', msg);
     if (!url || !window.fetch) return;
     fetch(url, {cache:'no-store'}).then(function(r){
-      if (url !== currentUrl) return;
+      if (url !== playUrl) return;
       var extra = '';
       if (r.status === 404){
         extra = ' 🔎 فحصنا الرابط الآن: الخادم ردّ 404، أي أن هذا الرابط غير موجود لدى المزوّد حاليًا. المشكلة من المصدر وليست من المشغّل، ولن تعمل هذه القناة في أي مشغّل حتى يعود الرابط أو يتحدّث.';
