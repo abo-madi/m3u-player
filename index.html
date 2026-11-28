@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مشغل القنوات — مشغل قوائم M3U في المتصفح</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1218; --panel:#171c26; --panel2:#1e2532; --line:#2a3345;
+    --text:#e8ecf3; --dim:#9aa6ba; --accent:#4da3ff; --accent2:#2f7fdd;
+    --warn:#f5b942; --bad:#ff6b6b; --ok:#41c78a;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{background:var(--bg); color:var(--text); font-family:"Segoe UI",Tahoma,Arial,sans-serif; min-height:100vh}
+  header{padding:18px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  header h1{font-size:20px; font-weight:700}
+  header .sub{color:var(--dim); font-size:13px}
+  .wrap{display:grid; grid-template-columns:minmax(300px,420px) 1fr; gap:16px; padding:16px 20px; max-width:1400px; margin:0 auto}
+  @media (max-width:900px){ .wrap{grid-template-columns:1fr} }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px}
+  .drop{border:2px dashed var(--line); border-radius:12px; padding:26px 14px; text-align:center; color:var(--dim); cursor:pointer; transition:.15s}
+  .drop:hover,.drop.over{border-color:var(--accent); color:var(--text); background:var(--panel2)}
+  .drop b{color:var(--accent)}
+  .or{text-align:center; color:var(--dim); margin:12px 0; font-size:13px}
+  .row{display:flex; gap:8px}
+  input[type=text],input[type=url]{flex:1; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; color:var(--text); font-size:14px; outline:none}
+  input:focus{border-color:var(--accent)}
+  button{background:var(--accent2); border:0; color:#fff; border-radius:10px; padding:10px 16px; font-size:14px; cursor:pointer; font-family:inherit}
+  button:hover{background:var(--accent)}
+  button.ghost{background:var(--panel2); border:1px solid var(--line); color:var(--text)}
+  .note{font-size:12px; color:var(--dim); margin-top:10px; line-height:1.7}
+  video{width:100%; border-radius:12px; background:#000; aspect-ratio:16/9; display:block}
+  .nowplaying{margin-top:12px; display:flex; align-items:center; gap:12px}
+  .nowplaying img{width:44px; height:44px; object-fit:contain; border-radius:8px; background:#000}
+  .nowplaying .t{font-size:15px; font-weight:600}
+  .nowplaying .g{font-size:12px; color:var(--dim)}
+  .badge{display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; margin-inline-start:8px; vertical-align:middle}
+  .badge.warn{background:rgba(245,185,66,.15); color:var(--warn); border:1px solid rgba(245,185,66,.4)}
+  #status{margin-top:12px; font-size:13px; padding:10px 12px; border-radius:10px; display:none; line-height:1.7}
+  #status.err{display:block; background:rgba(255,107,107,.12); border:1px solid rgba(255,107,107,.4); color:#ffb3b3}
+  #status.info{display:block; background:rgba(77,163,255,.1); border:1px solid rgba(77,163,255,.35); color:#bcd9ff}
+  #listCard{margin-top:16px}
+  .stats{font-size:13px; color:var(--dim); margin-bottom:10px}
+  .group{margin-bottom:6px}
+  .gh{width:100%; text-align:start; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:9px 12px; font-size:14px; display:flex; justify-content:space-between; align-items:center}
+  .gh .cnt{color:var(--dim); font-size:12px}
+  .chans{display:none; margin-top:4px}
+  .group.open .chans{display:block}
+  .chan{display:flex; align-items:center; gap:10px; width:100%; text-align:start; background:transparent; border:0; color:var(--text); padding:8px 10px; border-radius:8px; font-size:13px; cursor:pointer}
+  .chan:hover{background:var(--panel2)}
+  .chan.active{background:rgba(77,163,255,.15)}
+  .chan img{width:26px; height:26px; object-fit:contain; border-radius:6px; background:#000; flex:none}
+  .chan .nm{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .chan .lk{color:var(--warn); font-size:11px; flex:none}
+  #list{max-height:60vh; overflow-y:auto}
+  .empty{color:var(--dim); text-align:center; padding:20px; font-size:13px}
+  footer{text-align:center; color:var(--dim); font-size:12px; padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📺 مشغل القنوات</h1>
+    <div class="sub">مشغل قوائم M3U يعمل داخل المتصفح — الملف يُقرأ على جهازك فقط ولا يُرفع لأي مكان</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div>
+    <div class="card">
+      <div class="drop" id="drop">
+        اسحب ملف القائمة هنا (.m3u / .m3u8 / .txt)<br>أو <b>اضغط لاختيار الملف</b> من جهازك
+        <input type="file" id="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/x-mpegURL" style="display:none">
+      </div>
+      <div class="or">أو شغّل رابط بث مباشر</div>
+      <div class="row">
+        <input type="url" id="directUrl" placeholder="https://example.com/stream.m3u8" dir="ltr">
+        <button id="playDirect">تشغيل</button>
+      </div>
+      <div class="note">
+        القنوات المعلَّمة بعلامة ⚠ تتطلب إعدادات اتصال خاصة (مثل Referrer أو User-Agent محدد)
+        لا يستطيع المتصفح إرسالها، وغالبًا لن تعمل هنا. هذا قيد تقني في المتصفحات، وليس عطلًا في المشغل.
+      </div>
+    </div>
+
+    <div class="card" id="listCard" style="display:none">
+      <div class="stats" id="stats"></div>
+      <div class="row" style="margin-bottom:10px">
+        <input type="text" id="search" placeholder="ابحث عن قناة...">
+      </div>
+      <div id="list"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <video id="video" controls playsinline></video>
+      <div class="nowplaying" id="np" style="display:none">
+        <img id="npLogo" alt="" onerror="this.style.display='none'">
+        <div>
+          <div class="t" id="npName"></div>
+          <div class="g" id="npGroup"></div>
+        </div>
+      </div>
+      <div id="status"></div>
+    </div>
+  </div>
+</div>
+
+<footer>يعمل بالكامل داخل المتصفح · لا تُرسل قوائمك أو بياناتك إلى أي خادم</footer>
+
+<script>
+//PARSER_START
+function parseM3U(text){
+  var lines = text.split(/\r?\n/);
+  var channels = [];
+  var cur = null;
+  for (var i=0;i<lines.length;i++){
+    var line = lines[i].trim();
+    if (!line) continue;
+    if (line.indexOf('#EXTINF') === 0){
+      var name = line;
+      var ci = line.lastIndexOf(',');
+      if (ci >= 0) name = line.substring(ci+1).trim();
+      var attrs = {};
+      var re = /([a-zA-Z0-9\-_]+)="([^"]*)"/g, m;
+      while ((m = re.exec(line)) !== null) attrs[m[1]] = m[2];
+      cur = { name: name || attrs['tvg-name'] || 'قناة بدون اسم',
+              logo: attrs['tvg-logo'] || '',
+              group: attrs['group-title'] || 'أخرى',
+              ua: null, referrer: null, origin: null, url: null };
+    } else if (line.indexOf('#EXTVLCOPT:http-user-agent=') === 0){
+      if (cur) cur.ua = line.substring('#EXTVLCOPT:http-user-agent='.length);
+    } else if (line.indexOf('#EXTVLCOPT:http-referrer=') === 0){
+      if (cur) cur.referrer = line.substring('#EXTVLCOPT:http-referrer='.length);
+    } else if (line.indexOf('#EXTVLCOPT:http-origin=') === 0){
+      if (cur) cur.origin = line.substring('#EXTVLCOPT:http-origin='.length);
+    } else if (line.indexOf('#EXTHTTP:') === 0){
+      if (cur && !cur.ua) cur.ua = 'custom';
+    } else if (line.indexOf('http://') === 0 || line.indexOf('https://') === 0){
+      if (cur){ cur.url = line; channels.push(cur); cur = null; }
+      else channels.push({ name: line, logo:'', group:'أخرى', ua:null, referrer:null, origin:null, url: line });
+    }
+  }
+  return channels;
+}
+//PARSER_END
+
+(function(){
+  var video = document.getElementById('video');
+  var status = document.getElementById('status');
+  var hls = null;
+  var allChannels = [];
+  var currentUrl = null;
+
+  function showStatus(kind, msg){
+    status.className = kind;
+    status.innerHTML = msg;
+    status.style.display = 'block';
+  }
+  function hideStatus(){ status.style.display = 'none'; status.className=''; }
+
+  function needsSpecialHeaders(ch){ return !!(ch.ua || ch.referrer || ch.origin); }
+
+  function play(url, meta){
+    currentUrl = url;
+    hideStatus();
+    if (hls){ hls.destroy(); hls = null; }
+    video.pause(); video.removeAttribute('src'); video.load();
+
+    if (meta){
+      document.getElementById('np').style.display = 'flex';
+      document.getElementById('npName').textContent = meta.name || '';
+      document.getElementById('npGroup').textContent = meta.group || '';
+      var lg = document.getElementById('npLogo');
+      if (meta.logo){ lg.src = meta.logo; lg.style.display='block'; } else lg.style.display='none';
+      if (needsSpecialHeaders(meta)){
+        showStatus('info', '⚠ هذه القناة تتطلب إعدادات اتصال خاصة لا يستطيع المتصفح إرسالها، وقد يرفض السيرفر التشغيل. نحاول على أي حال...');
+      }
+    } else {
+      document.getElementById('np').style.display = 'none';
+    }
+
+    var isHls = /\.m3u8($|\?)/i.test(url) || /\.css\?/i.test(url);
+    if (isHls && window.Hls && Hls.isSupported()){
+      hls = new Hls({ maxBufferLength: 30 });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, function(){ video.play().catch(function(){}); });
+      hls.on(Hls.Events.ERROR, function(_, data){
+        if (data && data.fatal) failPlayback(meta);
+      });
+    } else {
+      video.src = url;
+      video.play().catch(function(){});
+    }
+  }
+
+  function failPlayback(meta){
+    var msg = 'تعذّر تشغيل هذا البث في المتصفح.';
+    if (meta && needsSpecialHeaders(meta)){
+      msg = '❌ السيرفر رفض التشغيل. هذه القناة تتطلب إعدادات اتصال خاصة (Referrer / User-Agent محدد) لا يمكن للمتصفح إرسالها — جرّب قناة أخرى من القائمة، فبعض القنوات تعمل مباشرة.';
+    } else {
+      msg = '❌ تعذّر التشغيل: قد يكون الرابط توقف، أو السيرفر لا يسمح بالتشغيل من المتصفح (CORS)، أو الصيغة غير مدعومة.';
+    }
+    showStatus('err', msg);
+  }
+
+  video.addEventListener('error', function(){
+    if (!currentUrl) return;
+    var m = null;
+    for (var i=0;i<allChannels.length;i++) if (allChannels[i].url === currentUrl){ m = allChannels[i]; break; }
+    failPlayback(m);
+  });
+
+  function render(channels, filter){
+    var list = document.getElementById('list');
+    list.innerHTML = '';
+    var q = (filter || '').trim().toLowerCase();
+    var groups = {};
+    var order = [];
+    var shown = 0, CAP = 400;
+    for (var i=0;i<channels.length;i++){
+      var c = channels[i];
+      if (q && c.name.toLowerCase().indexOf(q) < 0) continue;
+      if (!groups[c.group]){ groups[c.group] = []; order.push(c.group); }
+      if (groups[c.group].length < 4000) groups[c.group].push(c);
+    }
+    order.sort(function(a,b){ return groups[b].length - groups[a].length; });
+    if (!order.length){ list.innerHTML = '<div class="empty">لا توجد قنوات مطابقة</div>'; return; }
+    order.forEach(function(g){
+      if (shown >= CAP) return;
+      var gDiv = document.createElement('div'); gDiv.className = 'group';
+      var btn = document.createElement('button'); btn.className = 'gh';
+      btn.innerHTML = '<span>' + esc(g) + '</span><span class="cnt">' + groups[g].length + ' قناة ▾</span>';
+      var body = document.createElement('div'); body.className = 'chans';
+      btn.onclick = function(){ gDiv.classList.toggle('open'); };
+      gDiv.appendChild(btn); gDiv.appendChild(body);
+      groups[g].forEach(function(c){
+        if (shown >= CAP) return;
+        shown++;
+        var b = document.createElement('button'); b.className = 'chan';
+        var img = c.logo ? '<img src="' + esc(c.logo) + '" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<img style="visibility:hidden">';
+        b.innerHTML = img + '<span class="nm">' + esc(c.name) + '</span>' + (needsSpecialHeaders(c) ? '<span class="lk">⚠</span>' : '');
+        b.onclick = function(){
+          document.querySelectorAll('.chan.active').forEach(function(x){ x.classList.remove('active'); });
+          b.classList.add('active');
+          play(c.url, c);
+        };
+        body.appendChild(b);
+      });
+      list.appendChild(gDiv);
+    });
+    if (shown >= CAP){
+      var more = document.createElement('div'); more.className = 'empty';
+      more.textContent = 'عرض أول ' + CAP + ' نتيجة فقط — استخدم البحث للوصول لقناة معينة';
+      list.appendChild(more);
+    }
+  }
+
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  function loadFile(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      allChannels = parseM3U(String(reader.result || ''));
+      if (!allChannels.length){
+        showStatus('err', 'الملف لا يحتوي على أي قنوات بصيغة M3U مفهومة.');
+        return;
+      }
+      document.getElementById('listCard').style.display = 'block';
+      var locked = allChannels.filter(needsSpecialHeaders).length;
+      document.getElementById('stats').innerHTML =
+        'تم تحميل <b style="color:var(--ok)">' + allChannels.length.toLocaleString('ar') + '</b> قناة من الملف' +
+        (locked ? ' · <span style="color:var(--warn)">' + locked.toLocaleString('ar') + ' قناة تحتاج إعدادات خاصة ⚠</span>' : '');
+      render(allChannels, '');
+      showStatus('info', 'تم قراءة الملف بنجاح. اختر قناة من القائمة للتشغيل.');
+    };
+    reader.readAsText(file);
+  }
+
+  var drop = document.getElementById('drop');
+  var fileInput = document.getElementById('file');
+  drop.onclick = function(){ fileInput.click(); };
+  fileInput.onchange = function(){ if (fileInput.files[0]) loadFile(fileInput.files[0]); };
+  drop.ondragover = function(e){ e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = function(){ drop.classList.remove('over'); };
+  drop.ondrop = function(e){
+    e.preventDefault(); drop.classList.remove('over');
+    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+  };
+  document.getElementById('search').oninput = function(){ render(allChannels, this.value); };
+  document.getElementById('playDirect').onclick = function(){
+    var u = document.getElementById('directUrl').value.trim();
+    if (u) play(u, { name: u, group: 'رابط مباشر', logo: '' });
+  };
+})();
+</script>
+</body>
+</html>
