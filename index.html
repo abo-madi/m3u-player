@@ -182,8 +182,8 @@ function parseM3U(text){
       document.getElementById('np').style.display = 'none';
     }
 
-    var isHls = /\.m3u8($|\?)/i.test(url) || /\.css\?/i.test(url);
-    if (isHls && window.Hls && Hls.isSupported()){
+    var isProgressive = /\.(mp4|webm|ogv|ogg|mp3|aac|flac|wav|m4v|mov)($|\?)/i.test(url);
+    if (!isProgressive && window.Hls && Hls.isSupported()){
       hls = new Hls({ maxBufferLength: 30 });
       hls.loadSource(url);
       hls.attachMedia(video);
@@ -198,12 +198,29 @@ function parseM3U(text){
   }
 
   function failPlayback(meta){
+    var url = currentUrl;
     var msg = '❌ تعذّر تشغيل هذه القناة. الأسباب المحتملة: مشكلة في الشبكة، أو قيود CORS من المصدر، أو صيغة غير مدعومة، أو قيود وصول عند مزوّد البث.';
     if (meta && needsSpecialHeaders(meta)){
       msg += ' هذه القناة مذكور لها في الملف إعدادات اتصال مخصصة لا يرسلها المتصفح، وقد يكون ذلك من الأسباب.';
     }
     msg += ' جرّب قناة أخرى من القائمة.';
     showStatus('err', msg);
+    if (!url || !window.fetch) return;
+    fetch(url, {cache:'no-store'}).then(function(r){
+      if (url !== currentUrl) return;
+      var extra = '';
+      if (r.status === 404){
+        extra = ' 🔎 فحصنا الرابط الآن: الخادم ردّ 404، أي أن هذا الرابط غير موجود لدى المزوّد حاليًا. المشكلة من المصدر وليست من المشغّل، ولن تعمل هذه القناة في أي مشغّل حتى يعود الرابط أو يتحدّث.';
+      } else if (!r.ok){
+        extra = ' 🔎 فحصنا الرابط الآن: الخادم ردّ بالحالة ' + r.status + '.';
+      } else {
+        var ct = r.headers.get('content-type') || '';
+        if (ct.indexOf('text/html') >= 0){
+          extra = ' 🔎 فحصنا الرابط الآن: الرابط يعمل لكنه يرجع صفحة ويب وليس بثًا مباشرًا، لذلك لا يعمل كقناة.';
+        }
+      }
+      if (extra) showStatus('err', msg + extra);
+    }).catch(function(){});
   }
 
   video.addEventListener('error', function(){
@@ -298,3 +315,4 @@ function parseM3U(text){
 </script>
 </body>
 </html>
+
