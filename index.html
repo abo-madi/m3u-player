@@ -79,8 +79,8 @@
         <button id="playDirect">تشغيل</button>
       </div>
       <div class="note">
-        القنوات المعلَّمة بعلامة ⚠ تتطلب إعدادات اتصال خاصة (مثل Referrer أو User-Agent محدد)
-        لا يستطيع المتصفح إرسالها، وغالبًا لن تعمل هنا. هذا قيد تقني في المتصفحات، وليس عطلًا في المشغل.
+        القنوات المعلَّمة بعلامة ⚠ مذكور لها في الملف إعدادات اتصال مخصصة (مثل Referrer أو User-Agent محدد).
+        المتصفح لا يرسل هذه الإعدادات، فقد يؤثر ذلك على تشغيلها هنا: بعضها قد يعمل وبعضها قد لا يعمل.
       </div>
     </div>
 
@@ -176,7 +176,7 @@ function parseM3U(text){
       var lg = document.getElementById('npLogo');
       if (meta.logo){ lg.src = meta.logo; lg.style.display='block'; } else lg.style.display='none';
       if (needsSpecialHeaders(meta)){
-        showStatus('info', '⚠ هذه القناة تتطلب إعدادات اتصال خاصة لا يستطيع المتصفح إرسالها، وقد يرفض السيرفر التشغيل. نحاول على أي حال...');
+        showStatus('info', '⚠ الملف يذكر لهذه القناة إعدادات اتصال مخصصة قد لا يدعمها المتصفح. نحاول التشغيل على أي حال...');
       }
     } else {
       document.getElementById('np').style.display = 'none';
@@ -198,12 +198,11 @@ function parseM3U(text){
   }
 
   function failPlayback(meta){
-    var msg = 'تعذّر تشغيل هذا البث في المتصفح.';
+    var msg = '❌ تعذّر تشغيل هذه القناة. الأسباب المحتملة: مشكلة في الشبكة، أو قيود CORS من المصدر، أو صيغة غير مدعومة، أو قيود وصول عند مزوّد البث.';
     if (meta && needsSpecialHeaders(meta)){
-      msg = '❌ السيرفر رفض التشغيل. هذه القناة تتطلب إعدادات اتصال خاصة (Referrer / User-Agent محدد) لا يمكن للمتصفح إرسالها — جرّب قناة أخرى من القائمة، فبعض القنوات تعمل مباشرة.';
-    } else {
-      msg = '❌ تعذّر التشغيل: قد يكون الرابط توقف، أو السيرفر لا يسمح بالتشغيل من المتصفح (CORS)، أو الصيغة غير مدعومة.';
+      msg += ' هذه القناة مذكور لها في الملف إعدادات اتصال مخصصة لا يرسلها المتصفح، وقد يكون ذلك من الأسباب.';
     }
+    msg += ' جرّب قناة أخرى من القائمة.';
     showStatus('err', msg);
   }
 
@@ -273,7 +272,7 @@ function parseM3U(text){
       var locked = allChannels.filter(needsSpecialHeaders).length;
       document.getElementById('stats').innerHTML =
         'تم تحميل <b style="color:var(--ok)">' + allChannels.length.toLocaleString('ar') + '</b> قناة من الملف' +
-        (locked ? ' · <span style="color:var(--warn)">' + locked.toLocaleString('ar') + ' قناة تحتاج إعدادات خاصة ⚠</span>' : '');
+        (locked ? ' · <span style="color:var(--warn)">' + locked.toLocaleString('ar') + ' قناة مذكور لها إعدادات مخصصة ⚠</span>' : '');
       render(allChannels, '');
       showStatus('info', 'تم قراءة الملف بنجاح. اختر قناة من القائمة للتشغيل.');
     };
