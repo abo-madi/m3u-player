@@ -113,27 +113,27 @@
         </div>
       </div>
       <div class="ctl" id="ctl">
-        <button id="bPrev" title="السابق (P)">⏮</button>
-        <button id="bBack" title="رجوع 10 ث (←)">⏪10</button>
-        <button id="bFwd" title="تقديم 10 ث (→)">10⏩</button>
-        <button id="bNext" title="التالي (N)">⏭</button>
+        <button id="bPrev" title="السابق (P)">السابق</button>
+        <button id="bBack" title="رجوع 10 ث (←)">رجوع 10 ث</button>
+        <button id="bFwd" title="تقديم 10 ث (→)">تقديم 10 ث</button>
+        <button id="bNext" title="التالي (N)">التالي</button>
         <select id="selSpeed" title="السرعة"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
         <select id="selQual" title="الجودة" style="display:none"></select>
         <select id="selAudio" title="المسار الصوتي" style="display:none"></select>
         <select id="selSub" title="الترجمة" style="display:none"></select>
         <select id="selFit" title="نسبة العرض"><option value="contain">ملاءمة</option><option value="cover">ملء الشاشة (قص)</option><option value="fill">تمديد</option></select>
-        <button id="bPip" title="صورة داخل صورة (I)">PiP</button>
-        <button id="bFs" title="ملء الشاشة (F)">⛶</button>
-        <button id="bShot" title="لقطة شاشة (S)">📷</button>
-        <button id="bLoop" title="تكرار (L)">🔁</button>
-        <button id="bAB" title="تكرار مقطع A-B">A-B</button>
+        <button id="bPip" title="صورة داخل صورة (I)">صورة داخل صورة</button>
+        <button id="bFs" title="ملء الشاشة (F)">ملء الشاشة</button>
+        <button id="bShot" title="لقطة شاشة (S)">لقطة شاشة</button>
+        <button id="bLoop" title="تكرار (L)">تكرار</button>
+        <button id="bAB" title="تكرار مقطع من نقطة A إلى B">مقطع A-B</button>
       </div>
-      <details class="adv"><summary>⚙ خيارات متقدمة: ملفات محلية وترجمة ومؤقت نوم</summary>
+      <details class="adv"><summary>خيارات متقدمة: ملفات محلية وترجمة ومؤقت نوم</summary>
         <div class="ctl">
-          <label class="fb">📁 فتح ملفات فيديو/صوت محلية<input type="file" id="localMedia" accept="video/*,audio/*,.mkv,.ts,.m4a,.flac,.opus" multiple style="display:none"></label>
-          <label class="fb">💬 ملف ترجمة (.srt / .vtt)<input type="file" id="subFile" accept=".srt,.vtt" style="display:none"></label>
+          <label class="fb">فتح ملفات فيديو/صوت محلية<input type="file" id="localMedia" accept="video/*,audio/*,.mkv,.ts,.m4a,.flac,.opus" multiple style="display:none"></label>
+          <label class="fb">ملف ترجمة (.srt / .vtt)<input type="file" id="subFile" accept=".srt,.vtt" style="display:none"></label>
           <select id="selSleep" title="مؤقت النوم"><option value="0">مؤقت النوم: إيقاف</option><option value="15">15 د</option><option value="30">30 د</option><option value="60">60 د</option></select>
-          <button id="bMute" title="كتم (M)">🔇</button>
+          <button id="bMute" title="كتم (M)">كتم الصوت</button>
         </div>
       </details>
       <div id="info"></div>
@@ -488,9 +488,9 @@ function parseM3U(text){
   };
   var abA = null, abB = null;
   $('bAB').onclick = function(){
-    if (abA === null){ abA = video.currentTime; this.textContent = 'A→'; this.classList.add('on'); }
-    else if (abB === null){ abB = video.currentTime; if (abB <= abA){ abB = null; return; } this.textContent = 'A-B ✓'; }
-    else { abA = abB = null; this.textContent = 'A-B'; this.classList.remove('on'); }
+    if (abA === null){ abA = video.currentTime; this.textContent = 'تحديد B'; this.classList.add('on'); }
+    else if (abB === null){ abB = video.currentTime; if (abB <= abA){ abB = null; return; } this.textContent = 'مقطع A-B (تعمل) ✓'; }
+    else { abA = abB = null; this.textContent = 'مقطع A-B'; this.classList.remove('on'); }
   };
   video.addEventListener('timeupdate', function(){ if (abA !== null && abB !== null && video.currentTime >= abB) video.currentTime = abA; });
   var sleepT = null;
