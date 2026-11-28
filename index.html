@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>مشغل القنوات — مشغل قوائم M3U في المتصفح</title>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js"></script>
 <style>
   :root{
     --bg:#0f1218; --panel:#171c26; --panel2:#1e2532; --line:#2a3345;
@@ -151,6 +152,7 @@ function parseM3U(text){
   var video = document.getElementById('video');
   var status = document.getElementById('status');
   var hls = null;
+  var dash = null;
   var allChannels = [];
   var currentUrl = null;
 
@@ -167,6 +169,7 @@ function parseM3U(text){
     currentUrl = url;
     hideStatus();
     if (hls){ hls.destroy(); hls = null; }
+    if (dash){ try{ dash.reset(); }catch(e){} dash = null; }
     video.pause(); video.removeAttribute('src'); video.load();
 
     if (meta){
@@ -183,7 +186,13 @@ function parseM3U(text){
     }
 
     var isProgressive = /\.(mp4|webm|ogv|ogg|mp3|aac|flac|wav|m4v|mov)($|\?)/i.test(url);
-    if (!isProgressive && window.Hls && Hls.isSupported()){
+    var isDash = /\.mpd($|\?)/i.test(url);
+    if (isDash && window.dashjs){
+      dash = dashjs.MediaPlayer().create();
+      dash.initialize(video, url, true);
+      dash.on('error', function(){ if (url === currentUrl && video.readyState < 2) failPlayback(meta); });
+      video.addEventListener('playing', function onP(){ video.removeEventListener('playing', onP); if (url === currentUrl) hideStatus(); });
+    } else if (!isProgressive && window.Hls && Hls.isSupported()){
       hls = new Hls({ maxBufferLength: 30 });
       hls.loadSource(url);
       hls.attachMedia(video);
