@@ -81,6 +81,16 @@
   details.imp[open]>summary{margin-bottom:12px}
   .curcat{font-size:14px; font-weight:700; margin:12px 0 8px}
   .empty{color:var(--dim); text-align:center; padding:20px; font-size:13px}
+
+  .ctl{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+  .ctl button,.ctl select{background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 10px; font-size:12px; font-family:inherit}
+  .ctl button.on{background:var(--accent2); border-color:var(--accent)}
+  .ctl label.fb{background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer}
+  .ctl .sp{flex:1}
+  details.adv{margin-top:8px}
+  details.adv>summary{cursor:pointer;color:var(--accent);font-size:12px}
+  #queue{margin-top:8px;font-size:12px;color:var(--dim)}
+  #info{margin-top:6px;font-size:11px;color:var(--dim);direction:ltr;text-align:start}
   footer{text-align:center; color:var(--dim); font-size:12px; padding:20px}
 </style>
 </head>
@@ -102,6 +112,32 @@
           <div class="g" id="npGroup"></div>
         </div>
       </div>
+      <div class="ctl" id="ctl">
+        <button id="bPrev" title="السابق (P)">⏮</button>
+        <button id="bBack" title="رجوع 10 ث (←)">⏪10</button>
+        <button id="bFwd" title="تقديم 10 ث (→)">10⏩</button>
+        <button id="bNext" title="التالي (N)">⏭</button>
+        <select id="selSpeed" title="السرعة"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+        <select id="selQual" title="الجودة" style="display:none"></select>
+        <select id="selAudio" title="المسار الصوتي" style="display:none"></select>
+        <select id="selSub" title="الترجمة" style="display:none"></select>
+        <select id="selFit" title="نسبة العرض"><option value="contain">ملاءمة</option><option value="cover">ملء الشاشة (قص)</option><option value="fill">تمديد</option></select>
+        <button id="bPip" title="صورة داخل صورة (I)">PiP</button>
+        <button id="bFs" title="ملء الشاشة (F)">⛶</button>
+        <button id="bShot" title="لقطة شاشة (S)">📷</button>
+        <button id="bLoop" title="تكرار (L)">🔁</button>
+        <button id="bAB" title="تكرار مقطع A-B">A-B</button>
+      </div>
+      <details class="adv"><summary>⚙ خيارات متقدمة: ملفات محلية وترجمة ومؤقت نوم</summary>
+        <div class="ctl">
+          <label class="fb">📁 فتح ملفات فيديو/صوت محلية<input type="file" id="localMedia" accept="video/*,audio/*,.mkv,.ts,.m4a,.flac,.opus" multiple style="display:none"></label>
+          <label class="fb">💬 ملف ترجمة (.srt / .vtt)<input type="file" id="subFile" accept=".srt,.vtt" style="display:none"></label>
+          <select id="selSleep" title="مؤقت النوم"><option value="0">مؤقت النوم: إيقاف</option><option value="15">15 د</option><option value="30">30 د</option><option value="60">60 د</option></select>
+          <button id="bMute" title="كتم (M)">🔇</button>
+        </div>
+      </details>
+      <div id="info"></div>
+      <div id="queue"></div>
       <div class="srcs" id="srcs"></div>
       <div id="status"></div>
   </div>
@@ -230,6 +266,7 @@ function parseM3U(text){
     hideStatus();
     if (hls){ hls.destroy(); hls = null; }
     if (dash){ try{ dash.reset(); }catch(e){} dash = null; }
+    Array.prototype.slice.call(video.querySelectorAll('track')).forEach(function(t){ t.remove(); });
     video.pause(); video.removeAttribute('src'); video.load();
 
     if (meta){
@@ -246,7 +283,7 @@ function parseM3U(text){
     }
 
     if (mixedNote === 'up') showStatus('info', 'ℹ️ رابط القناة في الملف HTTP والصفحة HTTPS (المتصفح يمنع HTTP هنا)، فجرّبنا نفس العنوان بنفس المسار عبر HTTPS.');
-    var isProgressive = /\.(mp4|webm|ogv|ogg|mp3|aac|flac|wav|m4v|mov)($|\?)/i.test(url);
+    var isProgressive = (meta && meta.local) || /\.(mp4|webm|ogv|ogg|mp3|aac|flac|wav|m4v|mov)($|\?)/i.test(url);
     var isDash = /\.mpd($|\?)/i.test(url);
     var orig = url; url = playUrl;
     if (isDash && window.dashjs){
@@ -274,7 +311,7 @@ function parseM3U(text){
     if (meta && needsSpecialHeaders(meta)){
       msg += ' هذه القناة مذكور لها في الملف إعدادات اتصال مخصصة لا يرسلها المتصفح، وقد يكون ذلك من الأسباب.';
     }
-    if (mixedNote === 'blocked') msg = '🔒 رابط هذه القناة في الملف HTTP على منفذ خاص، والمتصفح يمنع تشغيل HTTP داخل صفحة HTTPS (Mixed Content). المشكلة ليست في القناة بالضرورة؛ تشتغل غالبًا عند فتح المشغّل من ملف محلي أو من صفحة HTTP، أو في مشغل مثل VLC.';
+    if (mixedNote === 'blocked') msg = '🔒 رابط هذه القناة في الملف HTTP على منفذ خاص، والمتصفح يمنع تشغيل HTTP داخل صفحة HTTPS (Mixed Content). المشكلة ليست في القناة بالضرورة، بل في أن المتصفح لا يسمح لصفحة HTTPS بطلب هذا الرابط. لتشغيله من المتصفح يلزم وسيط HTTPS غير متوفر في هذه الصفحة.';
     else if (mixedNote === 'up') msg += ' (جرّبنا نسخة HTTPS من نفس العنوان لأن الصفحة HTTPS؛ قد لا يدعم المزوّد HTTPS.)';
     msg += ' جرّب قناة أخرى أو مصدرًا آخر من القائمة.';
     showStatus('err', msg);
@@ -366,6 +403,7 @@ function parseM3U(text){
       b.onclick = function(){
         document.querySelectorAll('.chan.active').forEach(function(x){ x.classList.remove('active'); });
         b.classList.add('active');
+        setQueue(res, res.indexOf(c));
         play(c.url, c);
         window.scrollTo({top:0, behavior:'smooth'});
       };
@@ -403,6 +441,166 @@ function parseM3U(text){
     reader.readAsText(file);
   }
 
+
+  /* ===== أدوات تحكم شبيهة بـ VLC (ضمن حدود المتصفح) ===== */
+  var $ = function(i){ return document.getElementById(i); };
+  var queue = [], qi = -1;
+  function setQueue(items, start){ queue = items; qi = start; renderQueue(); }
+  function renderQueue(){
+    var q = $('queue');
+    q.textContent = queue.length > 1 ? ('قائمة التشغيل: ' + (qi+1) + ' / ' + queue.length) : '';
+  }
+  function playQueue(i){
+    if (i < 0 || i >= queue.length) return;
+    qi = i; var it = queue[i]; renderQueue();
+    play(it.url, it);
+  }
+  $('bNext').onclick = function(){ if (queue.length) playQueue(Math.min(qi+1, queue.length-1)); };
+  $('bPrev').onclick = function(){ if (queue.length) playQueue(Math.max(qi-1, 0)); };
+  video.addEventListener('ended', function(){ if (queue.length > 1 && qi < queue.length-1) playQueue(qi+1); });
+  $('bBack').onclick = function(){ try{ video.currentTime = Math.max(0, video.currentTime - 10); }catch(e){} };
+  $('bFwd').onclick = function(){ try{ video.currentTime = video.currentTime + 10; }catch(e){} };
+  $('selSpeed').onchange = function(){ video.playbackRate = parseFloat(this.value); };
+  $('selFit').onchange = function(){ video.style.objectFit = this.value; };
+  $('bLoop').onclick = function(){ video.loop = !video.loop; this.classList.toggle('on', video.loop); };
+  $('bMute').onclick = function(){ video.muted = !video.muted; this.classList.toggle('on', video.muted); };
+  $('bFs').onclick = function(){
+    if (video.requestFullscreen) video.requestFullscreen();
+    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+  };
+  $('bPip').onclick = function(){
+    try{
+      if (document.pictureInPictureElement) document.exitPictureInPicture();
+      else if (video.requestPictureInPicture) video.requestPictureInPicture();
+      else showStatus('err', 'هذا المتصفح لا يدعم صورة داخل صورة.');
+    }catch(e){ showStatus('err', 'تعذّر تفعيل صورة داخل صورة.'); }
+  };
+  $('bShot').onclick = function(){
+    try{
+      var c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
+      if (!c.width){ showStatus('err', 'لا توجد صورة بعد.'); return; }
+      c.getContext('2d').drawImage(video, 0, 0);
+      c.toBlob(function(b){
+        if (!b){ showStatus('err', 'المتصفح منع أخذ لقطة (الفيديو من مصدر لا يسمح بذلك CORS).'); return; }
+        var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'لقطة.png'; a.click();
+      });
+    }catch(e){ showStatus('err', 'المتصفح منع أخذ لقطة (الفيديو من مصدر لا يسمح بذلك CORS).'); }
+  };
+  var abA = null, abB = null;
+  $('bAB').onclick = function(){
+    if (abA === null){ abA = video.currentTime; this.textContent = 'A→'; this.classList.add('on'); }
+    else if (abB === null){ abB = video.currentTime; if (abB <= abA){ abB = null; return; } this.textContent = 'A-B ✓'; }
+    else { abA = abB = null; this.textContent = 'A-B'; this.classList.remove('on'); }
+  };
+  video.addEventListener('timeupdate', function(){ if (abA !== null && abB !== null && video.currentTime >= abB) video.currentTime = abA; });
+  var sleepT = null;
+  $('selSleep').onchange = function(){
+    if (sleepT) clearTimeout(sleepT); sleepT = null;
+    var m = parseInt(this.value, 10);
+    if (m) sleepT = setTimeout(function(){ video.pause(); $('selSleep').value = '0'; }, m*60000);
+  };
+
+  function fill(sel, opts, cur){
+    sel.innerHTML = '';
+    opts.forEach(function(o){ var e = document.createElement('option'); e.value = o.v; e.textContent = o.t; sel.appendChild(e); });
+    sel.style.display = opts.length > 1 ? '' : 'none';
+    if (cur !== undefined) sel.value = cur;
+  }
+  function refreshTracks(){
+    // الجودة
+    if (hls && hls.levels && hls.levels.length > 1){
+      var o = [{v:'-1', t:'جودة: تلقائي'}];
+      hls.levels.forEach(function(l, i){ o.push({v:String(i), t:(l.height ? l.height + 'p' : Math.round((l.bitrate||0)/1000) + 'k')}); });
+      fill($('selQual'), o, String(hls.currentLevel === undefined ? -1 : hls.autoLevelEnabled ? -1 : hls.currentLevel));
+      $('selQual').onchange = function(){ hls.currentLevel = parseInt(this.value, 10); };
+    } else if (dash && dash.getBitrateInfoListFor){
+      try{
+        var bl = dash.getBitrateInfoListFor('video') || [];
+        if (bl.length > 1){
+          var od = [{v:'auto', t:'جودة: تلقائي'}];
+          bl.forEach(function(b, i){ od.push({v:String(i), t:(b.height ? b.height + 'p' : Math.round(b.bitrate/1000) + 'k')}); });
+          fill($('selQual'), od, 'auto');
+          $('selQual').onchange = function(){
+            var v = this.value;
+            dash.updateSettings({streaming:{abr:{autoSwitchBitrate:{video: v === 'auto'}}}});
+            if (v !== 'auto') dash.setQualityFor('video', parseInt(v, 10));
+          };
+        } else $('selQual').style.display = 'none';
+      }catch(e){}
+    } else $('selQual').style.display = 'none';
+    // الصوت
+    if (hls && hls.audioTracks && hls.audioTracks.length > 1){
+      fill($('selAudio'), hls.audioTracks.map(function(t, i){ return {v:String(i), t:'صوت: ' + (t.name || t.lang || (i+1))}; }), String(hls.audioTrack));
+      $('selAudio').onchange = function(){ hls.audioTrack = parseInt(this.value, 10); };
+    } else if (video.audioTracks && video.audioTracks.length > 1){
+      var oa = []; for (var i=0;i<video.audioTracks.length;i++){ var t = video.audioTracks[i]; oa.push({v:String(i), t:'صوت: ' + (t.label || t.language || (i+1))}); }
+      fill($('selAudio'), oa);
+      $('selAudio').onchange = function(){ var k = parseInt(this.value, 10); for (var j=0;j<video.audioTracks.length;j++) video.audioTracks[j].enabled = (j === k); };
+    } else $('selAudio').style.display = 'none';
+    refreshSubs();
+    // معلومات
+    var inf = [];
+    if (video.videoWidth) inf.push(video.videoWidth + '×' + video.videoHeight);
+    if (isFinite(video.duration) && video.duration) inf.push('المدة ' + Math.round(video.duration) + ' ث'); else inf.push('بث مباشر');
+    $('info').textContent = inf.join(' · ');
+  }
+  function refreshSubs(){
+    var o = [{v:'-1', t:'ترجمة: بدون'}];
+    for (var i=0;i<video.textTracks.length;i++){
+      var t = video.textTracks[i];
+      if (t.kind === 'subtitles' || t.kind === 'captions') o.push({v:String(i), t:'ترجمة: ' + (t.label || t.language || (i+1))});
+    }
+    var cur = '-1';
+    for (var k=0;k<video.textTracks.length;k++) if (video.textTracks[k].mode === 'showing') cur = String(k);
+    fill($('selSub'), o, cur);
+    $('selSub').onchange = function(){
+      var v = parseInt(this.value, 10);
+      for (var j=0;j<video.textTracks.length;j++) video.textTracks[j].mode = (j === v ? 'showing' : 'disabled');
+    };
+  }
+  ['loadedmetadata','playing','resize'].forEach(function(e){ video.addEventListener(e, function(){ setTimeout(refreshTracks, 300); }); });
+  if (video.textTracks && video.textTracks.addEventListener) video.textTracks.addEventListener('addtrack', refreshSubs);
+
+  function srtToVtt(t){
+    t = t.replace(/\r/g, '').replace(/^\uFEFF/, '');
+    if (/^WEBVTT/.test(t)) return t;
+    return 'WEBVTT\n\n' + t.replace(/(\d+:\d+:\d+),(\d+)/g, '$1.$2');
+  }
+  $('subFile').onchange = function(){
+    var f = this.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      var url = URL.createObjectURL(new Blob([srtToVtt(String(r.result))], {type:'text/vtt'}));
+      var tr = document.createElement('track'); tr.kind = 'subtitles'; tr.label = f.name; tr.srclang = 'ar'; tr.src = url; tr.default = true;
+      video.appendChild(tr);
+      setTimeout(function(){ refreshSubs(); for (var i=0;i<video.textTracks.length;i++) video.textTracks[i].mode = (i === video.textTracks.length-1 ? 'showing' : 'disabled'); refreshSubs(); }, 300);
+    };
+    r.readAsText(f);
+  };
+  $('localMedia').onchange = function(){
+    var items = Array.prototype.map.call(this.files, function(f){ return { name:f.name, group:'ملف محلي', logo:'', url:URL.createObjectURL(f), local:true }; });
+    if (!items.length) return;
+    setQueue(items, 0); playQueue(0);
+  };
+  document.addEventListener('keydown', function(e){
+    var tg = (e.target && e.target.tagName) || '';
+    if (/INPUT|SELECT|TEXTAREA/.test(tg) || e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key.toLowerCase();
+    if (k === ' ' ){ e.preventDefault(); if (video.paused) video.play(); else video.pause(); }
+    else if (e.key === 'ArrowLeft'){ $('bBack').onclick(); }
+    else if (e.key === 'ArrowRight'){ $('bFwd').onclick(); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); video.volume = Math.min(1, video.volume + .1); }
+    else if (e.key === 'ArrowDown'){ e.preventDefault(); video.volume = Math.max(0, video.volume - .1); }
+    else if (k === 'f') $('bFs').onclick();
+    else if (k === 'm') $('bMute').onclick();
+    else if (k === 'l') $('bLoop').onclick();
+    else if (k === 'i') $('bPip').onclick();
+    else if (k === 's') $('bShot').onclick();
+    else if (k === 'n') $('bNext').onclick();
+    else if (k === 'p') $('bPrev').onclick();
+  });
+  // قنوات القائمة تصبح قائمة تشغيل للسابق/التالي
+  var _origPlay = play;
   var drop = document.getElementById('drop');
   var fileInput = document.getElementById('file');
   drop.onclick = function(){ fileInput.click(); };
@@ -422,4 +620,3 @@ function parseM3U(text){
 </script>
 </body>
 </html>
-
